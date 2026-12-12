@@ -28,8 +28,11 @@ const (
 	PlayerWidth  = 10
 	PlayerHeight = 100
 
-	GameDificulty = 3
+	GameDificulty    = 3
+	BotDelay         = 3
+	BaseScorePadding = 30
 )
+
 var BallSpeed int32 = 2
 var BotSpeed int32 = 1
 
@@ -62,11 +65,10 @@ func (g *Game) Update() error {
 	g.ball.pos.x += (BallSpeed * g.ball.dir)
 	g.ball.pos.y += (1 * g.ball.axis)
 
-	if g.ball.pos.y < g.bot.pos.y {
+	ballBotDiff := (g.ball.pos.y - (g.bot.pos.y + PlayerHeight))
+	if g.ball.pos.y < g.bot.pos.y && ballBotDiff < BotDelay {
 		g.bot.pos.y -= 1 * BotSpeed
-	} else if g.ball.pos.y == g.bot.pos.y {
-		// do not move
-	} else {
+	} else if ballBotDiff > BotDelay && g.ball.pos.y > g.bot.pos.y {
 		g.bot.pos.y += 1 * BotSpeed
 	}
 
@@ -127,7 +129,6 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			Size:   25,
 		}, op)
 
-
 		op.GeoM.Reset()
 		op.GeoM.Translate(WindowWidth/6, WindowHeight/2+(WindowHeight/3))
 		text.Draw(screen, "By github.com/TheLox95", &text.GoTextFace{
@@ -137,12 +138,24 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 
 	if g.mode == ModePlay {
+		for i := 0; i < WindowHeight; i++ {
+			if i%20 == 0 {
+				vector.FillRect(screen, float32(WindowWidth/2), float32(i), 4, 8, color.RGBA{255, 255, 255, 1}, false)
+			}
+		}
+		vector.FillRect(screen, float32(g.bot.pos.x), float32(g.bot.pos.y), PlayerWidth, PlayerHeight, color.RGBA{255, 255, 255, 1}, false)
 		vector.FillCircle(screen, float32(g.ball.pos.x), float32(g.ball.pos.y), BallRadius, color.RGBA{255, 255, 255, 1}, false)
 		vector.FillRect(screen, float32(g.player.pos.x), float32(g.player.pos.y), PlayerWidth, PlayerHeight, color.RGBA{255, 255, 255, 1}, false)
 		vector.FillRect(screen, float32(g.bot.pos.x), float32(g.bot.pos.y), PlayerWidth, PlayerHeight, color.RGBA{255, 255, 255, 1}, false)
 
-		op.GeoM.Translate(WindowWidth/2-40, 20)
-		score := fmt.Sprintf("%d | %d", g.score.player, g.score.bot)
+		digits := 0
+		n := g.score.player
+		for n > 0 {
+			n = n / 10
+			digits++
+		}
+		op.GeoM.Translate(float64(( WindowWidth/2 )-( BaseScorePadding+(digits*20) )), 20)
+		score := fmt.Sprintf("%d   %d", g.score.player, g.score.bot)
 		text.Draw(screen, score, &text.GoTextFace{
 			Source: mplusFaceSource,
 			Size:   44,
@@ -164,7 +177,7 @@ func main() {
 	mplusFaceSource = s
 	ebiten.SetWindowSize(WindowWidth, WindowHeight)
 	ebiten.SetWindowTitle("Hello, World!")
-	g := &Game{mode: ModeTitle, ball: Ball{dir: 1, axis: 1, pos: Vector2{x: WindowHeight / 2, y: WindowWidth / 2}}, player: Player{pos: Vector2{x: 15, y: WindowHeight/WindowHeight - 2}}, bot: Player{pos: Vector2{x: WindowWidth - PlayerWidth - 15, y: WindowHeight/WindowHeight - 2}}}
+	g := &Game{mode: ModeTitle, ball: Ball{dir: 1, axis: 1, pos: Vector2{x: WindowWidth / 2, y: WindowHeight / 2}}, player: Player{pos: Vector2{x: 15, y: WindowHeight/WindowHeight - 2}}, bot: Player{pos: Vector2{x: WindowWidth - PlayerWidth - 15, y: WindowHeight / 2}}}
 	if err := ebiten.RunGame(g); err != nil {
 		log.Fatal(err)
 	}
