@@ -6,10 +6,14 @@ import (
 	"image/color"
 	"log"
 
+	"github.com/thelox95/ponggo/assets"
+
+	"github.com/hajimehoshi/ebiten/v2/audio"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/examples/resources/fonts"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	"github.com/hajimehoshi/ebiten/v2/audio/wav"
 )
 
 type GameMode int
@@ -28,8 +32,8 @@ const (
 	PlayerWidth  = 10
 	PlayerHeight = 100
 
-	GameDificulty    = 3
-	BotDelay         = 3
+	GameDificulty    = 5
+	BotDelay         = 2
 	BaseScorePadding = 30
 )
 
@@ -44,6 +48,8 @@ type Game struct {
 	ball   Ball
 	score  struct{ player, bot int }
 	mode   GameMode
+
+	audioPlayer *audio.Player
 }
 
 func (g *Game) Update() error {
@@ -78,12 +84,16 @@ func (g *Game) Update() error {
 	}
 
 	if g.player.didHit(g.ball) {
+		g.audioPlayer.Rewind()
+		g.audioPlayer.Play()
 		g.score.player += 1
 		if g.score.player%GameDificulty == 0 {
 			BallSpeed += 1
 		}
 	}
 	if g.bot.didHit(g.ball) {
+		g.audioPlayer.Rewind()
+		g.audioPlayer.Play()
 		g.score.bot += 1
 		if g.score.bot%GameDificulty == 0 {
 			BallSpeed += 1
@@ -154,7 +164,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			n = n / 10
 			digits++
 		}
-		op.GeoM.Translate(float64(( WindowWidth/2 )-( BaseScorePadding+(digits*20) )), 20)
+		op.GeoM.Translate(float64((WindowWidth/2)-(BaseScorePadding+(digits*20))), 20)
 		score := fmt.Sprintf("%d   %d", g.score.player, g.score.bot)
 		text.Draw(screen, score, &text.GoTextFace{
 			Source: mplusFaceSource,
@@ -174,10 +184,22 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	beep, err := wav.DecodeWithSampleRate(48000, bytes.NewReader(sounds.BeepWAV))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	audioContext := audio.NewContext(48000)
+
+	audioPlayer, err := audioContext.NewPlayer(beep)
+	if err != nil {
+		log.Fatal(err)
+	}
 	mplusFaceSource = s
 	ebiten.SetWindowSize(WindowWidth, WindowHeight)
-	ebiten.SetWindowTitle("Hello, World!")
-	g := &Game{mode: ModeTitle, ball: Ball{dir: 1, axis: 1, pos: Vector2{x: WindowWidth / 2, y: WindowHeight / 2}}, player: Player{pos: Vector2{x: 15, y: WindowHeight/WindowHeight - 2}}, bot: Player{pos: Vector2{x: WindowWidth - PlayerWidth - 15, y: WindowHeight / 2}}}
+	ebiten.SetWindowTitle("Pong!")
+	g := &Game{mode: ModeTitle, ball: Ball{dir: 1, axis: 1, pos: Vector2{x: WindowWidth / 2, y: WindowHeight / 2}}, player: Player{pos: Vector2{x: 15, y: WindowHeight/WindowHeight - 2}}, bot: Player{pos: Vector2{x: WindowWidth - PlayerWidth - 15, y: WindowHeight / 2}}, audioPlayer: audioPlayer}
 	if err := ebiten.RunGame(g); err != nil {
 		log.Fatal(err)
 	}
